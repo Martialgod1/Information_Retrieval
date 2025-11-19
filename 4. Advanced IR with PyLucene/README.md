@@ -27,6 +27,8 @@ All demos are designed to be minimal, reproducible, and runnable with a few comm
 
 ## Quick Start
 
+> Each script prints a short context block when it finishes. Copy or screenshot that block so you always know which query/parameters produced the run you are inspecting.
+
 ### 1) Build and shell in
 ```bash
 cd "/Users/pray/Documents/Information-Retrieval/4. Advanced IR with PyLucene"
@@ -53,6 +55,7 @@ docker-compose run --rm app \
   --expand-terms 10 \
   --alpha 1.0 --beta 0.75 --gamma 0.0
 ```
+After the run you will see `Original query`, `Expanded query`, and the reranked list with file paths. That console block is the context for this query—save it if you need to compare against other runs.
 
 ### 4) Relevance Model (RM3) feedback
 ```bash
@@ -66,6 +69,7 @@ docker-compose run --rm app \
   --mu 2000 \
   --lambda 0.6
 ```
+The RM3 script prints `Original query`, `Expanded (RM3) query`, and the final ranked list. Use that output as the per-run context when you report or debug a query.
 
 ### 5) Web preprocessing: shingling + MinHash dedup
 ```bash
@@ -77,12 +81,14 @@ docker-compose run --rm app \
   --minhash-rows 5 \
   --jaccard-threshold 0.8
 ```
+It reports how many documents were read, how many LSH candidate pairs were generated, and any near-duplicate pairs with their Jaccard score—capture that summary so you remember which corpus/configuration produced the dedup results.
 
 ### 6) Link analysis (PageRank and HITS) on a toy graph
 ```bash
 docker-compose run --rm app \
   python3 link_analysis.py --toy
 ```
+The script prints the PageRank vector followed by HITS authority/hub scores, giving you immediate context for the graph you analyzed.
 
 ---
 
@@ -126,6 +132,8 @@ docker-compose run --rm app \
   - Expansion query is built by combining original terms with high-weight feedback terms.
   - To simulate true relevance feedback, you could manually provide doc IDs to treat as relevant/non-relevant (left as an extension).
 
+Theory recap: Rocchio comes from minimizing classification error for two Gaussian clusters in the vector space model. The update `q' = αq + β * (1/|R|) Σ_{d∈R} d - γ * (1/|N|) Σ_{d∈N} d` moves the query vector toward the relevant centroid R and away from non-relevant centroid N. Because cosine similarity depends only on direction, the highest-weighted terms are those that best align the new query with the relevant cluster. Pseudo feedback simply treats the highest-ranked documents as R, which boosts recall when the initial ranking is reasonably precise but can cause query drift if the first pass is noisy.
+
 Example variations:
 ```bash
 # Stronger reliance on feedback
@@ -146,6 +154,8 @@ docker-compose run --rm app python3 relevance_feedback.py \
   - `--fb-terms`: number of feedback terms to include
   - `--mu`: Dirichlet smoothing parameter for LM
   - `--lambda`: interpolation weight on original query (RM3)
+
+Theory recap: Relevance models treat the query tokens as samples from an unknown relevance distribution P(w|R). RM1 estimates this by `P(w|R) = Σ_d P(w|d) P(d|q)` where P(d|q) is proportional to the base retrieval score and P(w|d) is a Dirichlet-smoothed document language model `(tf(w,d) + μ P(w|C)) / (|d| + μ)`. RM3 then interpolates P(w|R) with the original unigram query model so expansion terms reinforce, rather than overwrite, the user intent. Compared to Rocchio, RM3 stays entirely in the probabilistic LM framework and tends to produce smoother, probability-ranked term lists.
 
 Example variations:
 ```bash
@@ -173,6 +183,8 @@ Tips:
 - Larger `--shingle-size` reduces false positives but may miss short near-duplicates.
 - Adjust `bands` and `rows` to trade off candidate recall vs precision.
 
+Theory recap: Converting text to k-shingles yields a set representation whose Jaccard similarity captures structural overlap. MinHash provides an unbiased estimator of Jaccard: the probability two sets share the same minimum under a random permutation equals their Jaccard score. Locality-Sensitive Hashing groups consecutive MinHash values into bands so that documents with similarity above the target threshold collide with high probability, giving near-duplicate detection in sublinear time.
+
 ---
 
 ## Crawling (Demo)
@@ -189,6 +201,8 @@ Tips:
   - `--max-pages`: cap number of fetched pages
   - `--delay`: politeness delay between requests
 
+Theory recap: Focused crawling can be viewed as a graph search over the web where nodes are URLs and edges are hyperlinks. A BFS frontier preserves layer order and, combined with host-based delay, approximates the “polite crawler” model discussed in IR courses. Although this demo omits scoring and classifiers, it highlights how even a simple traversal can produce a link graph for downstream PageRank/HITS experiments.
+
 ---
 
 ## Link Analysis: PageRank and HITS
@@ -201,6 +215,8 @@ Tips:
 - Outputs:
   - PageRank scores per node
   - HITS authority and hub scores per node
+
+Theory recap: PageRank computes the stationary distribution of a random surfer who follows outgoing links with probability `d` and teleports uniformly otherwise; the resulting eigenvector of the stochastic matrix quantifies global importance. HITS instead factorizes authority and hub roles via iterative updates: authorities are pointed to by strong hubs and hubs point to strong authorities, effectively finding the principal eigenvectors of `AᵀA` and `AAᵀ`. Comparing both illuminates the difference between global popularity (PageRank) and mutually reinforcing endorsement structures (HITS).
 
 ---
 
